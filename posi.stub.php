@@ -108,6 +108,10 @@ function posi_mem_write(int $ptr, string $data, int $offset = 0): void {}
 
 function posi_mem_read(int $ptr, int $size, int $offset = 0): string {}
 
+/* <string.h>: copy n bytes into a posi_mem buffer from an address */
+
+function memcpy(int $dest, int $src, int $n): int {}
+
 /* <stdlib.h>, <unistd.h>: aligned memory, and the size of a page to align it to */
 
 function posix_memalign(?int &$memptr, int $alignment, int $size): int {}

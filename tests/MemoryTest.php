@@ -86,3 +86,146 @@ it('refuses a zero or negative alignment or size for posix_memalign', function (
 it('hands back what sysconf reports for an unknown name as -1', function () {
     expect(sysconf(-12345))->toBe(-1)->and(posi_errno())->toBe(EINVAL);
 });
+
+it('copies into a buffer at its start and answers the destination', function () {
+    $src = posi_mem_alloc(4);
+    $dest = posi_mem_alloc(6);
+    posi_mem_write($src, 'wxyz');
+
+    expect(memcpy($dest, $src, 4))->toBe($dest)
+        ->and(posi_mem_read($dest, 6))->toBe("wxyz\0\0");
+
+    posi_mem_free($dest);
+    posi_mem_free($src);
+});
+
+it('copies to an address inside a buffer, up to its end', function () {
+    $src = posi_mem_alloc(4);
+    $dest = posi_mem_alloc(6);
+    posi_mem_write($src, 'wxyz');
+
+    expect(memcpy($dest + 3, $src + 1, 3))->toBe($dest + 3)
+        ->and(posi_mem_read($dest, 6))->toBe("\0\0\0xyz");
+
+    posi_mem_free($dest);
+    posi_mem_free($src);
+});
+
+it('accepts one past the end of a buffer with nothing to copy, as posi_mem_write does an offset at the end', function () {
+    $src = posi_mem_alloc(1);
+    $dest = posi_mem_alloc(4);
+
+    expect(memcpy($dest + 4, $src, 0))->toBe($dest + 4)
+        ->and(fn () => memcpy($dest + 4, $src, 1))->toThrow(ValueError::class, 'past the end of the 4-byte buffer');
+
+    posi_mem_free($dest);
+    posi_mem_free($src);
+});
+
+it('refuses a destination in no buffer', function () {
+    $src = posi_mem_alloc(1);
+
+    expect(fn () => memcpy(12345, $src, 1))->toThrow(ValueError::class, 'memcpy(): Argument #1 ($dest) must be an address inside a buffer');
+
+    posi_mem_free($src);
+});
+
+it('refuses a destination in a freed buffer', function () {
+    $src = posi_mem_alloc(1);
+    $dest = posi_mem_alloc(4);
+    posi_mem_free($dest);
+
+    expect(fn () => memcpy($dest, $src, 1))->toThrow(ValueError::class, 'Argument #1 ($dest)')
+        ->and(fn () => memcpy($dest + 1, $src, 1))->toThrow(ValueError::class, 'Argument #1 ($dest)');
+
+    posi_mem_free($src);
+});
+
+it('refuses a copy past the end of the destination buffer', function () {
+    $src = posi_mem_alloc(8);
+    $dest = posi_mem_alloc(4);
+
+    expect(fn () => memcpy($dest, $src, 5))->toThrow(ValueError::class, 'Argument #3 ($n) puts the range past the end of the 4-byte buffer')
+        ->and(fn () => memcpy($dest + 2, $src, 3))->toThrow(ValueError::class, 'Argument #3 ($n)')
+        ->and(fn () => memcpy($dest + 2, $src, PHP_INT_MAX))->toThrow(ValueError::class, 'Argument #3 ($n)')
+        ->and(posi_mem_read($dest, 4))->toBe("\0\0\0\0");
+
+    posi_mem_free($dest);
+    posi_mem_free($src);
+});
+
+it('refuses a negative length', function () {
+    $src = posi_mem_alloc(1);
+    $dest = posi_mem_alloc(4);
+
+    expect(fn () => memcpy($dest, $src, -1))->toThrow(ValueError::class, 'Argument #3 ($n) must be greater than or equal to 0');
+
+    posi_mem_free($dest);
+    posi_mem_free($src);
+});
+
+it('refuses a source of 0 when there is something to copy, and copies nothing from it when n is 0', function () {
+    $dest = posi_mem_alloc(4);
+
+    expect(fn () => memcpy($dest, 0, 1))->toThrow(ValueError::class, 'Argument #2 ($src) must not be 0')
+        ->and(memcpy($dest, 0, 0))->toBe($dest);
+
+    posi_mem_free($dest);
+});
+
+it('copies into memory posix_memalign made, at its start and inside it', function () {
+    $page = sysconf(_SC_PAGESIZE);
+    $src = posi_mem_alloc(4);
+    posi_mem_write($src, 'abcd');
+    posix_memalign($dest, $page, $page);
+
+    expect(memcpy($dest, $src, 2))->toBe($dest)
+        ->and(memcpy($dest + $page - 2, $src + 2, 2))->toBe($dest + $page - 2)
+        ->and(posi_mem_read($dest, 2))->toBe('ab')
+        ->and(posi_mem_read($dest, 2, $page - 2))->toBe('cd')
+        ->and(fn () => memcpy($dest + $page - 1, $src, 2))->toThrow(ValueError::class, 'Argument #3 ($n)');
+
+    posi_mem_free($dest);
+    posi_mem_free($src);
+});
+
+it('refuses a copy whose source overlaps the destination ahead of it, and leaves the buffer as it was', function () {
+    $b = posi_mem_alloc(8);
+    posi_mem_write($b, 'abcdefgh');
+
+    expect(fn () => memcpy($b + 2, $b, 4))->toThrow(ValueError::class, 'memcpy(): Argument #2 ($src) must not overlap the 4 bytes at $dest')
+        ->and(posi_mem_read($b, 8))->toBe('abcdefgh');
+
+    posi_mem_free($b);
+});
+
+it('refuses a copy whose source overlaps the destination behind it, and leaves the buffer as it was', function () {
+    $b = posi_mem_alloc(8);
+    posi_mem_write($b, 'abcdefgh');
+
+    expect(fn () => memcpy($b, $b + 3, 4))->toThrow(ValueError::class, 'Argument #2 ($src) must not overlap')
+        ->and(posi_mem_read($b, 8))->toBe('abcdefgh');
+
+    posi_mem_free($b);
+});
+
+it('refuses a copy onto its own source, and leaves the buffer as it was', function () {
+    $b = posi_mem_alloc(8);
+    posi_mem_write($b, 'abcdefgh');
+
+    expect(fn () => memcpy($b + 1, $b + 1, 1))->toThrow(ValueError::class, 'Argument #2 ($src) must not overlap')
+        ->and(memcpy($b + 1, $b + 1, 0))->toBe($b + 1)
+        ->and(posi_mem_read($b, 8))->toBe('abcdefgh');
+
+    posi_mem_free($b);
+});
+
+it('copies from the same buffer when the two ranges only touch', function () {
+    $b = posi_mem_alloc(8);
+    posi_mem_write($b, 'abcd');
+
+    expect(memcpy($b + 4, $b, 4))->toBe($b + 4)
+        ->and(posi_mem_read($b, 8))->toBe('abcdabcd');
+
+    posi_mem_free($b);
+});

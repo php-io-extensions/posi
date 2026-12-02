@@ -768,6 +768,20 @@ Copies `$data` into the buffer at `$offset`. A range past the end throws `ValueE
 
 Copies `$size` bytes out of the buffer from `$offset`. A negative size or a range past the end throws `ValueError`.
 
+---
+
+#### `memcpy(int $dest, int $src, int $n): int`
+
+`string.h`. Copies `$n` bytes from the address `$src` to `$dest` and returns `$dest`. `$dest` is the start of a buffer or an address inside one, and the `$n` bytes must fit before its end; one past the end with `$n = 0` is accepted. `$src` is any address of this process and is read as it is: posi does not check it beyond refusing `0` when there is something to copy, and a source whose `$n` bytes share any byte with the destination's (C leaves an overlapping `memcpy` undefined; posi has no `memmove`). An address in no live buffer, a negative `$n` or a range past the end throws `ValueError`.
+
+```php
+$from = posi_mem_alloc(4);
+$to = posi_mem_alloc(5);
+posi_mem_write($from, 'wxyz');
+memcpy($to + 1, $from, 4);
+var_dump(posi_mem_read($to, 5)); // string(5) "\0wxyz"
+```
+
 **Example — an `I2C_RDWR` transaction: write a register number, read one byte back**
 
 ```php

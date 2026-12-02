@@ -1,5 +1,9 @@
 # Log
 
+## 2026-12-02
+
+* **memcpy**: `memcpy(int $dest, int $src, int $n): int`, `string.h` 1:1 ([native buffers](/api/native-buffers.md)). `$dest` lies in a live allocation, its start or inside it (the exact key first, then a walk of the live allocations), and the range rule bounds `$n`; `$src` is the caller's address, read unchecked except that 0 is refused when `$n` > 0, and a source range that shares a byte with the destination's is refused (`ValueError` on `$src`, before any byte moves), since C leaves an overlapping `memcpy` undefined. Rule 8 in AGENTS.md and the native-buffers page say so. MemoryTest 13 new; suite 95 passed, 1 skipped on Homebrew PHP 8.4 ZTS and NTS and on the Pi, from scratch builds. Ships in 0.11.1, still untagged; no version bump.
+
 ## 2026-11-08
 
 * **Version**: 0.11.1 in `composer.json` and `PHP_POSI_VERSION` (`php_posi.h`); nothing else changed.

@@ -1,11 +1,11 @@
 ---
 type: API
 title: Native buffers
-description: posi_mem_alloc/free/read/write, the live-allocation registry, and how addresses reach ioctl() structs.
+description: posi_mem_alloc/free/read/write, memcpy, the live-allocation registry, and how addresses reach ioctl() structs.
 resource: posi.c
 tags: [posi, memory, ioctl, i2c, spi]
 status: draft
-generated: { by: claude-sonnet/5.5, at: 2026-11-08T10:00:00Z }
+generated: { by: claude-opus/5.5, at: 2026-12-02T02:12:53Z }
 sources:
   - id: posi-c
     resource: posi.c
@@ -26,13 +26,14 @@ sources:
 | `posi_mem_free(int $ptr): void` | `efree`, or `free` for memory `posix_memalign` made; drops record; 0 = no-op like `free(NULL)` | unknown or already freed address |
 | `posi_mem_write(int $ptr, string $data, int $offset = 0): void` | `memcpy` in | unknown address; range past end |
 | `posi_mem_read(int $ptr, int $size, int $offset = 0): string` | `memcpy` out | unknown address; negative size; range past end |
+| `memcpy(int $dest, int $src, int $n): int` | `string.h` `memcpy` from the caller's address `$src` to `$dest`, a buffer's start or an address inside it; returns `$dest`; `$n = 0` copies nothing | `$dest` in no live buffer; negative `$n`; range past end (offset = `$dest` − the buffer's start); `$src` = 0 with `$n` > 0; `$src` range sharing a byte with `$dest`'s (`$dest` = `$src` included), as C leaves an overlapping `memcpy` undefined; checked before any byte moves |
 
-Range rule: `0 ≤ offset ≤ size` and `length ≤ size − offset`, written to avoid overflow.[^posi-c]
+Range rule: `0 ≤ offset ≤ size` and `length ≤ size − offset`, written to avoid overflow. So one past the end with a length of 0 is accepted, for `memcpy` as for `posi_mem_write`.[^posi-c]
 
 # Registry
 
-`POSI_G(allocations)`, HashTable keyed by address, value = size; `POSI_G(aligned)` holds the addresses of it that `posix_memalign` made, which `posi_mem_free` and request shutdown give back with `free` (the others with `efree`). Every read/write/free looks the address up first, so a foreign, stale or double-freed address throws before memory is touched. Request memory (`ecalloc`), so `memory_limit` counts it. RSHUTDOWN frees what is left. Per thread under ZTS.[^posi-c]
+`POSI_G(allocations)`, HashTable keyed by address, value = size; `POSI_G(aligned)` holds the addresses of it that `posix_memalign` made, which `posi_mem_free` and request shutdown give back with `free` (the others with `efree`). Every read/write/free looks the address up first, so a foreign, stale or double-freed address throws before memory is touched. `memcpy`'s `$dest` may lie inside a buffer: the exact key is tried first, then the live allocations are walked for the one whose start ≤ `$dest` ≤ its end (one past the last byte included). Request memory (`ecalloc`), so `memory_limit` counts it. RSHUTDOWN frees what is left. Per thread under ZTS.[^posi-c]
 
-Registry guards posi's own access only. An address packed into an `ioctl()` struct goes to the kernel unchecked; struct layout (padding, pointer width) is caller's job. 64-bit Linux `i2c_msg` = 16 bytes: `pack('vvvxxP', addr, flags, len, ptr)`; `i2c_rdwr_ioctl_data` = `pack('PVx4', msgs, n)`. Proven on Pi 5 against ADXL343 (README example).
+Registry guards posi's own access only, with one exception: `memcpy`'s source is the caller's, trusted, and read by posi itself without a registry check, as an address inside an `ioctl()` struct is. An address packed into an `ioctl()` struct goes to the kernel unchecked; struct layout (padding, pointer width) is caller's job. 64-bit Linux `i2c_msg` = 16 bytes: `pack('vvvxxP', addr, flags, len, ptr)`; `i2c_rdwr_ioctl_data` = `pack('PVx4', msgs, n)`. Proven on Pi 5 against ADXL343 (README example).
 
 [^posi-c]: posi.c

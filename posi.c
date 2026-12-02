@@ -983,6 +983,28 @@ static zval *posi_mem_find(zend_long ptr, uint32_t argnum)
 	return size;
 }
 
+/* The live allocation that holds address, its start in *base. The exact key is tried first; an address inside a buffer has
+ * no key, so the live allocations are walked. One past the end counts as held, as offset == size does in posi_mem_write. */
+static zval *posi_mem_containing(zend_long address, zend_long *base, uint32_t argnum)
+{
+	zend_ulong key;
+	zval *size = zend_hash_index_find(&POSI_G(allocations), (zend_ulong) address);
+
+	if (size != NULL) {
+		*base = address;
+		return size;
+	}
+	ZEND_HASH_FOREACH_NUM_KEY_VAL(&POSI_G(allocations), key, size) {
+		if ((zend_ulong) address > key && (zend_ulong) address - key <= (zend_ulong) Z_LVAL_P(size)) {
+			*base = (zend_long) key;
+			return size;
+		}
+	} ZEND_HASH_FOREACH_END();
+
+	zend_argument_value_error(argnum, "must be an address inside a buffer posi_mem_alloc() returned and posi_mem_free() has not released");
+	return NULL;
+}
+
 static bool posi_mem_range_ok(zend_long offset, zend_long length, zend_long size, uint32_t offset_argnum)
 {
 	if (offset < 0 || offset > size || length > size - offset) {
@@ -1198,6 +1220,41 @@ ZEND_FUNCTION(posi_mem_write)
 		RETURN_THROWS();
 	}
 	memcpy((char *) (uintptr_t) ptr + offset, ZSTR_VAL(data), ZSTR_LEN(data));
+}
+
+/* <string.h> memcpy(): n bytes from src to dest, answering dest; the two ranges share no byte. dest lies in a live allocation (its start or inside it)
+ * and the n bytes fit before its end; src is the caller's address, trusted and read as it is. n = 0 copies nothing. */
+ZEND_FUNCTION(memcpy)
+{
+	zend_long dest, src, n, base;
+	zval *size;
+
+	ZEND_PARSE_PARAMETERS_START(3, 3)
+		Z_PARAM_LONG(dest)
+		Z_PARAM_LONG(src)
+		Z_PARAM_LONG(n)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if ((size = posi_mem_containing(dest, &base, 1)) == NULL) {
+		RETURN_THROWS();
+	}
+	if (!posi_length_ok(n, 3) || !posi_mem_range_ok(dest - base, n, Z_LVAL_P(size), 3)) {
+		RETURN_THROWS();
+	}
+	if (n > 0) {
+		if (src == 0) {
+			zend_argument_value_error(2, "must not be 0");
+			RETURN_THROWS();
+		}
+		/* C leaves memcpy() over overlapping objects undefined: the two ranges must share no byte. */
+		zend_ulong d = (zend_ulong) dest, s = (zend_ulong) src;
+		if ((d >= s ? d - s : s - d) < (zend_ulong) n) {
+			zend_argument_value_error(2, "must not overlap the " ZEND_LONG_FMT " bytes at $dest", n);
+			RETURN_THROWS();
+		}
+		memcpy((void *) (uintptr_t) dest, (const void *) (uintptr_t) src, (size_t) n);
+	}
+	RETURN_LONG(dest);
 }
 
 ZEND_FUNCTION(posi_mem_read)

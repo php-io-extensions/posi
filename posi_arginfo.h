@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: ba222bd425e6acf4137e5ed06f6344f945b61f31 */
+ * Stub hash: ad0dddd4a537d9342cf57b69aaac0f62a16863a6 */
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_posix_open, 0, 1, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(0, device_path, IS_STRING, 0)
@@ -204,6 +204,12 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_posi_mem_read, 0, 2, IS_STRING, 
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, offset, IS_LONG, 0, "0")
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_memcpy, 0, 3, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, dest, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, src, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, n, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_posix_memalign, 0, 3, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(1, memptr, IS_LONG, 1)
 	ZEND_ARG_TYPE_INFO(0, alignment, IS_LONG, 0)
@@ -278,6 +284,7 @@ ZEND_FUNCTION(posi_mem_alloc);
 ZEND_FUNCTION(posi_mem_free);
 ZEND_FUNCTION(posi_mem_write);
 ZEND_FUNCTION(posi_mem_read);
+ZEND_FUNCTION(memcpy);
 ZEND_FUNCTION(posix_memalign);
 ZEND_FUNCTION(sysconf);
 ZEND_FUNCTION(dlopen);
@@ -333,6 +340,7 @@ static const zend_function_entry ext_functions[] = {
 	ZEND_FE(posi_mem_free, arginfo_posi_mem_free)
 	ZEND_FE(posi_mem_write, arginfo_posi_mem_write)
 	ZEND_FE(posi_mem_read, arginfo_posi_mem_read)
+	ZEND_FE(memcpy, arginfo_memcpy)
 	ZEND_FE(posix_memalign, arginfo_posix_memalign)
 	ZEND_FE(sysconf, arginfo_sysconf)
 	ZEND_FE(dlopen, arginfo_dlopen)
