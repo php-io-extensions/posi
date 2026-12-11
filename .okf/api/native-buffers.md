@@ -27,6 +27,11 @@ sources:
 | `posi_mem_write(int $ptr, string $data, int $offset = 0): void` | `memcpy` in | unknown address; range past end |
 | `posi_mem_read(int $ptr, int $size, int $offset = 0): string` | `memcpy` out | unknown address; negative size; range past end |
 | `memcpy(int $dest, int $src, int $n): int` | `string.h` `memcpy` from the caller's address `$src` to `$dest`, a buffer's start or an address inside it; returns `$dest`; `$n = 0` copies nothing | `$dest` in no live buffer; negative `$n`; range past end (offset = `$dest` − the buffer's start); `$src` = 0 with `$n` > 0; `$src` range sharing a byte with `$dest`'s (`$dest` = `$src` included), as C leaves an overlapping `memcpy` undefined; checked before any byte moves |
+| `shm_open(string $name, int $oflag, int $mode = 0600): int` | POSIX `<sys/mman.h>` `shm_open`; returns fd or -1 with `posi_errno()` | NUL in `$name`; out-of-range int flags/mode |
+| `shm_unlink(string $name): int` | POSIX `<sys/mman.h>` `shm_unlink`; returns 0 or -1 with `posi_errno()` | NUL in `$name` |
+| `posix_ftruncate(int $fd, int $length): int` | POSIX `<unistd.h>` `ftruncate` (prefixed to avoid PHP's built-in stream `ftruncate()`); returns 0 or -1 with `posi_errno()` | negative `$length`; out-of-range `$fd` |
+| `mmap(int $addr, int $length, int $prot, int $flags, int $fd, int $offset = 0): int\|false` | POSIX `<sys/mman.h>` `mmap`; registers mapped address in `POSI_G(allocations)` and `POSI_G(mapped)` so `posi_mem_read`/`write`/`memcpy` work on it and RSHUTDOWN unmaps any remainder; returns address or `false` with `posi_errno()` | `$length` < 1; negative `$offset` |
+| `munmap(int $addr, int $length): int` | POSIX `<sys/mman.h>` `munmap`; removes from `POSI_G(mapped)` and `POSI_G(allocations)`; returns 0 or -1 with `posi_errno()` | `$length` < 1 |
 
 Range rule: `0 ≤ offset ≤ size` and `length ≤ size − offset`, written to avoid overflow. So one past the end with a length of 0 is accepted, for `memcpy` as for `posi_mem_write`.[^posi-c]
 

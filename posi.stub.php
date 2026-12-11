@@ -134,6 +134,74 @@ const _SC_PAGESIZE = UNKNOWN;
 const _SC_PAGE_SIZE = UNKNOWN;
 #endif
 
+/* <sys/mman.h>, <unistd.h>: POSIX shared memory and memory mapping */
+
+function shm_open(string $name, int $oflag, int $mode = 0600): int {}
+
+function shm_unlink(string $name): int {}
+
+function posix_ftruncate(int $fd, int $length): int {}
+
+function mmap(int $addr, int $length, int $prot, int $flags, int $fd, int $offset = 0): int|false {}
+
+function munmap(int $addr, int $length): int {}
+
+#ifdef PROT_NONE
+/**
+ * @var int
+ * @cvalue PROT_NONE
+ */
+const PROT_NONE = UNKNOWN;
+#endif
+
+#ifdef PROT_READ
+/**
+ * @var int
+ * @cvalue PROT_READ
+ */
+const PROT_READ = UNKNOWN;
+#endif
+
+#ifdef PROT_WRITE
+/**
+ * @var int
+ * @cvalue PROT_WRITE
+ */
+const PROT_WRITE = UNKNOWN;
+#endif
+
+#ifdef PROT_EXEC
+/**
+ * @var int
+ * @cvalue PROT_EXEC
+ */
+const PROT_EXEC = UNKNOWN;
+#endif
+
+#ifdef MAP_SHARED
+/**
+ * @var int
+ * @cvalue MAP_SHARED
+ */
+const MAP_SHARED = UNKNOWN;
+#endif
+
+#ifdef MAP_PRIVATE
+/**
+ * @var int
+ * @cvalue MAP_PRIVATE
+ */
+const MAP_PRIVATE = UNKNOWN;
+#endif
+
+#ifdef MAP_FIXED
+/**
+ * @var int
+ * @cvalue MAP_FIXED
+ */
+const MAP_FIXED = UNKNOWN;
+#endif
+
 /* <dlfcn.h>: shared libraries. A handle is an int; dlsym() answers an address as an int, 0 for no such symbol. */
 
 function dlopen(string $file, int $flags = RTLD_LAZY): int|false {}

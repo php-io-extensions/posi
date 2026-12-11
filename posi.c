@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/param.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -1133,6 +1134,10 @@ ZEND_FUNCTION(posi_mem_free)
 	if (posi_mem_find(ptr, 1) == NULL) {
 		RETURN_THROWS();
 	}
+	if (zend_hash_index_exists(&POSI_G(mapped), (zend_ulong) ptr)) {
+		zend_argument_value_error(1, "is an mmap() region and must be released with munmap()");
+		RETURN_THROWS();
+	}
 	if (zend_hash_index_exists(&POSI_G(aligned), (zend_ulong) ptr)) {
 		free((void *) (uintptr_t) ptr);
 		zend_hash_index_del(&POSI_G(aligned), (zend_ulong) ptr);
@@ -1278,6 +1283,141 @@ ZEND_FUNCTION(posi_mem_read)
 	RETURN_STRINGL((const char *) (uintptr_t) ptr + offset, (size_t) length);
 }
 
+/* <sys/mman.h>, <unistd.h>: POSIX shared memory and memory mapping */
+
+ZEND_FUNCTION(shm_open)
+{
+	char *name;
+	size_t name_len;
+	zend_long oflag_l, mode_l = 0600;
+	int oflag, mode, fd;
+
+	ZEND_PARSE_PARAMETERS_START(2, 3)
+		Z_PARAM_PATH(name, name_len)
+		Z_PARAM_LONG(oflag_l)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_LONG(mode_l)
+	ZEND_PARSE_PARAMETERS_END();
+
+	POSI_ARG_INT(oflag, oflag_l, 2);
+	POSI_ARG_INT(mode, mode_l, 3);
+
+	fd = shm_open(name, oflag, (mode_t) mode);
+	if (fd == -1) {
+		POSI_RECORD_ERRNO();
+	}
+	RETURN_LONG(fd);
+}
+
+ZEND_FUNCTION(shm_unlink)
+{
+	char *name;
+	size_t name_len;
+	int rc;
+
+	ZEND_PARSE_PARAMETERS_START(1, 1)
+		Z_PARAM_PATH(name, name_len)
+	ZEND_PARSE_PARAMETERS_END();
+
+	rc = shm_unlink(name);
+	if (rc == -1) {
+		POSI_RECORD_ERRNO();
+	}
+	RETURN_LONG(rc);
+}
+
+ZEND_FUNCTION(posix_ftruncate)
+{
+	zend_long fd_l, length;
+	int fd, rc;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_LONG(fd_l)
+		Z_PARAM_LONG(length)
+	ZEND_PARSE_PARAMETERS_END();
+
+	POSI_ARG_INT(fd, fd_l, 1);
+	if (length < 0) {
+		zend_argument_value_error(2, "must be greater than or equal to 0");
+		RETURN_THROWS();
+	}
+
+	rc = ftruncate(fd, (off_t) length);
+	if (rc == -1) {
+		POSI_RECORD_ERRNO();
+	}
+	RETURN_LONG(rc);
+}
+
+ZEND_FUNCTION(mmap)
+{
+	zend_long addr, length, prot_l, flags_l, fd_l, offset = 0;
+	int prot, flags, fd;
+	void *mapped;
+
+	ZEND_PARSE_PARAMETERS_START(5, 6)
+		Z_PARAM_LONG(addr)
+		Z_PARAM_LONG(length)
+		Z_PARAM_LONG(prot_l)
+		Z_PARAM_LONG(flags_l)
+		Z_PARAM_LONG(fd_l)
+		Z_PARAM_OPTIONAL
+		Z_PARAM_LONG(offset)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (length < 1) {
+		zend_argument_value_error(2, "must be greater than 0");
+		RETURN_THROWS();
+	}
+	POSI_ARG_INT(prot, prot_l, 3);
+	POSI_ARG_INT(flags, flags_l, 4);
+	POSI_ARG_INT(fd, fd_l, 5);
+	if (offset < 0) {
+		zend_argument_value_error(6, "must be greater than or equal to 0");
+		RETURN_THROWS();
+	}
+
+	mapped = mmap((void *) (uintptr_t) addr, (size_t) length, prot, flags, fd, (off_t) offset);
+	if (mapped == MAP_FAILED) {
+		POSI_RECORD_ERRNO();
+		RETURN_FALSE;
+	}
+
+	zval entry;
+	ZVAL_LONG(&entry, length);
+	zend_hash_index_update(&POSI_G(allocations), (zend_ulong) (uintptr_t) mapped, &entry);
+	zend_hash_index_update(&POSI_G(mapped), (zend_ulong) (uintptr_t) mapped, &entry);
+
+	RETURN_LONG((zend_long) (uintptr_t) mapped);
+}
+
+ZEND_FUNCTION(munmap)
+{
+	zend_long addr, length;
+	int rc;
+
+	ZEND_PARSE_PARAMETERS_START(2, 2)
+		Z_PARAM_LONG(addr)
+		Z_PARAM_LONG(length)
+	ZEND_PARSE_PARAMETERS_END();
+
+	if (length < 1) {
+		zend_argument_value_error(2, "must be greater than 0");
+		RETURN_THROWS();
+	}
+
+	rc = munmap((void *) (uintptr_t) addr, (size_t) length);
+	if (rc == -1) {
+		POSI_RECORD_ERRNO();
+		RETURN_LONG(-1);
+	}
+
+	zend_hash_index_del(&POSI_G(mapped), (zend_ulong) addr);
+	zend_hash_index_del(&POSI_G(allocations), (zend_ulong) addr);
+
+	RETURN_LONG(0);
+}
+
 /* }}} */
 
 ZEND_FUNCTION(posi_errno)
@@ -1310,6 +1450,7 @@ static PHP_GINIT_FUNCTION(posi)
 	posi_globals->last_errno = 0;
 	memset(&posi_globals->allocations, 0, sizeof(posi_globals->allocations));
 	memset(&posi_globals->aligned, 0, sizeof(posi_globals->aligned));
+	memset(&posi_globals->mapped, 0, sizeof(posi_globals->mapped));
 	memset(&posi_globals->dl_handles, 0, sizeof(posi_globals->dl_handles));
 }
 
@@ -1572,6 +1713,7 @@ PHP_RINIT_FUNCTION(posi)
 	POSI_G(last_errno) = 0;
 	zend_hash_init(&POSI_G(allocations), 8, NULL, NULL, 0);
 	zend_hash_init(&POSI_G(aligned), 8, NULL, NULL, 0);
+	zend_hash_init(&POSI_G(mapped), 8, NULL, NULL, 0);
 	zend_hash_init(&POSI_G(dl_handles), 8, NULL, NULL, 0);
 
 	return SUCCESS;
@@ -1580,9 +1722,12 @@ PHP_RINIT_FUNCTION(posi)
 PHP_RSHUTDOWN_FUNCTION(posi)
 {
 	zend_ulong address;
+	zval *size;
 
-	ZEND_HASH_FOREACH_NUM_KEY(&POSI_G(allocations), address) {
-		if (zend_hash_index_exists(&POSI_G(aligned), address)) {
+	ZEND_HASH_FOREACH_NUM_KEY_VAL(&POSI_G(allocations), address, size) {
+		if (zend_hash_index_exists(&POSI_G(mapped), address)) {
+			munmap((void *) (uintptr_t) address, (size_t) Z_LVAL_P(size));
+		} else if (zend_hash_index_exists(&POSI_G(aligned), address)) {
 			free((void *) (uintptr_t) address);
 		} else {
 			efree((void *) (uintptr_t) address);
@@ -1590,6 +1735,7 @@ PHP_RSHUTDOWN_FUNCTION(posi)
 	} ZEND_HASH_FOREACH_END();
 	zend_hash_destroy(&POSI_G(allocations));
 	zend_hash_destroy(&POSI_G(aligned));
+	zend_hash_destroy(&POSI_G(mapped));
 
 	zend_ulong handle;
 	zval *open;

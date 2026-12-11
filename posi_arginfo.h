@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: ad0dddd4a537d9342cf57b69aaac0f62a16863a6 */
+ * Stub hash: 2554010734efe9a46f992d6c55471c85e652805b */
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_posix_open, 0, 1, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(0, device_path, IS_STRING, 0)
@@ -220,6 +220,35 @@ ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_sysconf, 0, 1, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(0, name, IS_LONG, 0)
 ZEND_END_ARG_INFO()
 
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_shm_open, 0, 2, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, name, IS_STRING, 0)
+	ZEND_ARG_TYPE_INFO(0, oflag, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, mode, IS_LONG, 0, "0600")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_shm_unlink, 0, 1, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, name, IS_STRING, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_posix_ftruncate, 0, 2, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, fd, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, length, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_mmap, 0, 5, MAY_BE_LONG|MAY_BE_FALSE)
+	ZEND_ARG_TYPE_INFO(0, addr, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, length, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, prot, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, flags, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, fd, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, offset, IS_LONG, 0, "0")
+ZEND_END_ARG_INFO()
+
+ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_munmap, 0, 2, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, addr, IS_LONG, 0)
+	ZEND_ARG_TYPE_INFO(0, length, IS_LONG, 0)
+ZEND_END_ARG_INFO()
+
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_MASK_EX(arginfo_dlopen, 0, 1, MAY_BE_LONG|MAY_BE_FALSE)
 	ZEND_ARG_TYPE_INFO(0, file, IS_STRING, 0)
 	ZEND_ARG_TYPE_INFO_WITH_DEFAULT_VALUE(0, flags, IS_LONG, 0, "RTLD_LAZY")
@@ -287,6 +316,11 @@ ZEND_FUNCTION(posi_mem_read);
 ZEND_FUNCTION(memcpy);
 ZEND_FUNCTION(posix_memalign);
 ZEND_FUNCTION(sysconf);
+ZEND_FUNCTION(shm_open);
+ZEND_FUNCTION(shm_unlink);
+ZEND_FUNCTION(posix_ftruncate);
+ZEND_FUNCTION(mmap);
+ZEND_FUNCTION(munmap);
 ZEND_FUNCTION(dlopen);
 ZEND_FUNCTION(dlsym);
 ZEND_FUNCTION(dlclose);
@@ -343,6 +377,11 @@ static const zend_function_entry ext_functions[] = {
 	ZEND_FE(memcpy, arginfo_memcpy)
 	ZEND_FE(posix_memalign, arginfo_posix_memalign)
 	ZEND_FE(sysconf, arginfo_sysconf)
+	ZEND_FE(shm_open, arginfo_shm_open)
+	ZEND_FE(shm_unlink, arginfo_shm_unlink)
+	ZEND_FE(posix_ftruncate, arginfo_posix_ftruncate)
+	ZEND_FE(mmap, arginfo_mmap)
+	ZEND_FE(munmap, arginfo_munmap)
 	ZEND_FE(dlopen, arginfo_dlopen)
 	ZEND_FE(dlsym, arginfo_dlsym)
 	ZEND_FE(dlclose, arginfo_dlclose)
@@ -357,6 +396,27 @@ static void register_posi_symbols(int module_number)
 #endif
 #if defined(_SC_PAGE_SIZE)
 	REGISTER_LONG_CONSTANT("_SC_PAGE_SIZE", _SC_PAGE_SIZE, CONST_PERSISTENT);
+#endif
+#if defined(PROT_NONE)
+	REGISTER_LONG_CONSTANT("PROT_NONE", PROT_NONE, CONST_PERSISTENT);
+#endif
+#if defined(PROT_READ)
+	REGISTER_LONG_CONSTANT("PROT_READ", PROT_READ, CONST_PERSISTENT);
+#endif
+#if defined(PROT_WRITE)
+	REGISTER_LONG_CONSTANT("PROT_WRITE", PROT_WRITE, CONST_PERSISTENT);
+#endif
+#if defined(PROT_EXEC)
+	REGISTER_LONG_CONSTANT("PROT_EXEC", PROT_EXEC, CONST_PERSISTENT);
+#endif
+#if defined(MAP_SHARED)
+	REGISTER_LONG_CONSTANT("MAP_SHARED", MAP_SHARED, CONST_PERSISTENT);
+#endif
+#if defined(MAP_PRIVATE)
+	REGISTER_LONG_CONSTANT("MAP_PRIVATE", MAP_PRIVATE, CONST_PERSISTENT);
+#endif
+#if defined(MAP_FIXED)
+	REGISTER_LONG_CONSTANT("MAP_FIXED", MAP_FIXED, CONST_PERSISTENT);
 #endif
 #if defined(RTLD_LAZY)
 	REGISTER_LONG_CONSTANT("RTLD_LAZY", RTLD_LAZY, CONST_PERSISTENT);

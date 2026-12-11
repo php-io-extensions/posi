@@ -15,6 +15,8 @@ ZEND_BEGIN_MODULE_GLOBALS(posi)
 	HashTable allocations;
 	/* The addresses in `allocations` that posix_memalign() made, which free() gives back (the others are Zend's). */
 	HashTable aligned;
+	/* The addresses in `allocations` that mmap() made, which munmap() gives back. */
+	HashTable mapped;
 	/* Live dlopen() handles: address => times opened, one dlclose() each. */
 	HashTable dl_handles;
 ZEND_END_MODULE_GLOBALS(posi)
