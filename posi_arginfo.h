@@ -1,5 +1,5 @@
 /* This is a generated file, edit the .stub.php file instead.
- * Stub hash: 2554010734efe9a46f992d6c55471c85e652805b */
+ * Stub hash: f3b746f5b788f27b392403d8a562c9228f69460d */
 
 ZEND_BEGIN_ARG_WITH_RETURN_TYPE_INFO_EX(arginfo_posix_open, 0, 1, IS_LONG, 0)
 	ZEND_ARG_TYPE_INFO(0, device_path, IS_STRING, 0)
@@ -414,6 +414,9 @@ static void register_posi_symbols(int module_number)
 #endif
 #if defined(MAP_PRIVATE)
 	REGISTER_LONG_CONSTANT("MAP_PRIVATE", MAP_PRIVATE, CONST_PERSISTENT);
+#endif
+#if defined(MAP_ANON)
+	REGISTER_LONG_CONSTANT("MAP_ANON", MAP_ANON, CONST_PERSISTENT);
 #endif
 #if defined(MAP_FIXED)
 	REGISTER_LONG_CONSTANT("MAP_FIXED", MAP_FIXED, CONST_PERSISTENT);

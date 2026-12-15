@@ -5,7 +5,7 @@ description: Header-valued constants, #ifdef guards, register-if-absent for name
 resource: posi.stub.php
 tags: [posi, constants, portability]
 status: draft
-generated: { by: claude-opus/5.5, at: 2026-10-20T00:00:00Z }
+generated: { by: claude-opus/5.5, at: 2026-12-14T00:00:00Z }
 sources:
   - id: stub
     resource: posi.stub.php
@@ -21,7 +21,7 @@ Every value comes from the platform header at build time, never a literal. A con
 
 # Stub constants
 
-185 in `posi.stub.php`, each:
+199 in `posi.stub.php`, each:
 
 ```php
 #ifdef O_DIRECT
@@ -33,7 +33,7 @@ const O_DIRECT = UNKNOWN;
 #endif
 ```
 
-gen_stub copies the `#ifdef` into `posi_arginfo.h`. Groups: `<fcntl.h>` (`F_*`, `FD_CLOEXEC`, lock types, `O_*` POSIX set plus `O_ASYNC`, `O_DIRECT`, `O_NOATIME`, `O_PATH`, `O_TMPFILE` where defined), `<poll.h>` `POLL*`, `<sys/stat.h>` `S_IF*` + mode bits, `<termios.h>` actions, queues, flow, `NCCS` + `V*`, iflag/oflag/cflag/lflag bits, every `B*` 0 … 4000000.[^stub]
+gen_stub copies the `#ifdef` into `posi_arginfo.h`. Groups: `<fcntl.h>` (`F_*`, `FD_CLOEXEC`, lock types, `O_*` POSIX set plus `O_ASYNC`, `O_DIRECT`, `O_NOATIME`, `O_PATH`, `O_TMPFILE` where defined), `<poll.h>` `POLL*`, `<sys/stat.h>` `S_IF*` + mode bits, `<termios.h>` actions, queues, flow, `NCCS` + `V*`, iflag/oflag/cflag/lflag bits, every `B*` 0 … 4000000; `<sys/mman.h>` `PROT_*` and `MAP_*`, `MAP_ANON` (POSIX.1-2024) included.[^stub]
 
 Values differ per platform: `O_NONBLOCK` 4 macOS vs 0x800 Linux; `O_DIRECT` 0x4000 x86_64 vs 0x10000 arm64. Never hard-code in tests; compare against the constant.
 

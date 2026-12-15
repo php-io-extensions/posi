@@ -65,6 +65,20 @@ it('shares pixels across two processes through shm_open and mmap', function () {
     }
 });
 
+it('maps anonymous private memory with no descriptor', function () {
+    $size = 8192;
+    $addr = mmap(0, $size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    expect($addr)->toBeInt()->and($addr)->toBeGreaterThan(0);
+
+    try {
+        expect(posi_mem_read($addr, 4, 4096))->toBe("\0\0\0\0");
+        posi_mem_write($addr, 'pixels', 4096);
+        expect(posi_mem_read($addr, 6, 4096))->toBe('pixels');
+    } finally {
+        expect(munmap($addr, $size))->toBe(0);
+    }
+});
+
 it('reports errno on failed shm_open, shm_unlink, ftruncate, and mmap calls', function () {
     expect(shm_unlink('/posi_does_not_exist_'.getmypid()))->toBe(-1)
         ->and(posi_errno())->toBeGreaterThan(0)

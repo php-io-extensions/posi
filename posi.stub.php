@@ -194,6 +194,14 @@ const MAP_SHARED = UNKNOWN;
 const MAP_PRIVATE = UNKNOWN;
 #endif
 
+#ifdef MAP_ANON
+/**
+ * @var int
+ * @cvalue MAP_ANON
+ */
+const MAP_ANON = UNKNOWN;
+#endif
+
 #ifdef MAP_FIXED
 /**
  * @var int
