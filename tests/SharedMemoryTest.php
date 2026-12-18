@@ -13,7 +13,7 @@ it('creates, sizes, maps, reads, writes, unmaps, and unlinks POSIX shared memory
         expect(posix_ftruncate($fd, $size))->toBe(0);
 
         $addr = mmap(0, $size, PROT_READ | PROT_WRITE, MAP_SHARED, $fd, 0);
-        expect($addr)->toBeInt()->and($addr)->toBeGreaterThan(0);
+        expect($addr)->toBeInt()->and($addr)->not->toBe(0);
 
         posi_mem_write($addr, 'hello-shm', 16);
         expect(posi_mem_read($addr, 9, 16))->toBe('hello-shm');
@@ -40,11 +40,11 @@ it('shares pixels across two processes through shm_open and mmap', function () {
     expect(posix_ftruncate($fd, $size))->toBe(0);
 
     $addr = mmap(0, $size, PROT_READ | PROT_WRITE, MAP_SHARED, $fd, 0);
-    expect($addr)->toBeInt()->and($addr)->toBeGreaterThan(0);
+    expect($addr)->toBeInt()->and($addr)->not->toBe(0);
 
     try {
         $child_code = sprintf(
-            '$fd = shm_open(%s, O_RDWR, 0); $a = mmap(0, %d, PROT_READ | PROT_WRITE, MAP_SHARED, $fd, 0); posi_mem_write($a, pack("V", 0xFF112233), 64); munmap($a, %d); posix_close($fd);',
+            '$fd = shm_open(%s, O_RDWR, 0); $a = mmap(0, %d, PROT_READ | PROT_WRITE, MAP_SHARED, $fd, 0); posi_mem_write($a, pack("V", 0x7F112233), 64); munmap($a, %d); posix_close($fd);',
             var_export($name, true),
             $size,
             $size,
@@ -57,7 +57,7 @@ it('shares pixels across two processes through shm_open and mmap', function () {
         $exit = proc_close($proc);
 
         expect($exit)->toBe(0, $stderr);
-        expect(unpack('V', posi_mem_read($addr, 4, 64))[1])->toBe(0xFF112233);
+        expect(unpack('V', posi_mem_read($addr, 4, 64))[1])->toBe(0x7F112233);
     } finally {
         munmap($addr, $size);
         posix_close($fd);
@@ -68,7 +68,7 @@ it('shares pixels across two processes through shm_open and mmap', function () {
 it('maps anonymous private memory with no descriptor', function () {
     $size = 8192;
     $addr = mmap(0, $size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-    expect($addr)->toBeInt()->and($addr)->toBeGreaterThan(0);
+    expect($addr)->toBeInt()->and($addr)->not->toBe(0);
 
     try {
         expect(posi_mem_read($addr, 4, 4096))->toBe("\0\0\0\0");

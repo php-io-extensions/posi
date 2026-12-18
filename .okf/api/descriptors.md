@@ -5,7 +5,7 @@ description: open/read/write family, readv, recv, fcntl, ioctl argument modes, p
 resource: posi.c
 tags: [posi, fd, ioctl, fcntl]
 status: draft
-generated: { by: claude-opus/5.5, at: 2026-10-20T00:00:00Z }
+generated: { by: claude-fable/5.2, at: 2026-12-18T17:22:26Z }
 sources:
   - id: stub
     resource: posi.stub.php
@@ -57,7 +57,7 @@ Returns C result. `$arg`:
 
 # ioctl($fd, $request, $arg, &$value): int
 
-`$request` passes as `unsigned long` unchanged, so Linux `_IOR`/`_IOW` numbers above `INT_MAX` work. `$arg` picks third argument:
+`$request` passes as `unsigned long` unchanged, so Linux `_IOR`/`_IOW` numbers above `INT_MAX` work. On 32-bit PHP such a number does not fit an int, and a hex literal of it is a float, which `int $request` refuses: there the caller passes the same 32 bits as a negative int (`0x80045430` is `-0x7FFBABD0`), which is also what shifting and or-ing the fields of `_IOR` gives. `$arg` picks third argument:
 
 | `$arg` | C receives | `$value` after success |
 |---|---|---|

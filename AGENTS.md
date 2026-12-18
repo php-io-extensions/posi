@@ -9,6 +9,6 @@
 7. **Arguments are checked, never truncated.** Ints through `POSI_ARG_INT` or an explicit range check; lengths against the data; out of range → `ValueError` naming the argument. By-ref outputs through `ZEND_TRY_ASSIGN_REF_*`.
 8. **Native buffers stay registry-checked.** Every `posi_mem_*` address, and `memcpy`'s destination, is looked up in `POSI_G(allocations)` before memory is touched. `memcpy`'s source is the caller's: trusted, and read by posi itself unchecked. See [`.okf/api/native-buffers.md`](.okf/api/native-buffers.md).
 9. **NTS and ZTS.** State lives only in module globals. Every change builds and passes Pest under Homebrew `php@8.4` and `php@8.4-zts` (`php84`, `zhp`) and on Linux (the Pi via `fnk`).
-10. **Tests are Pest v4 and hardware-free**: pipes, FIFOs, scratch files, ptys, child processes. Expected values come from the constants, never platform numbers; wait statuses come from real children.
+10. **Tests are Pest v5 and hardware-free**: pipes, FIFOs, scratch files, ptys, child processes. Expected values come from the constants, never platform numbers; wait statuses come from real children.
 11. **Durable facts go in `.okf`.** Update the matching concept, bump its `generated.at`, append `.okf/log.md`. The bundle documents the package, never a session, and lives at the repo root only.
 12. **Versions**: `composer.json` `version` and `PHP_POSI_VERSION` move together, and only past a published tag.

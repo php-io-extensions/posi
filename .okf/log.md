@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-18
+
+* **Version**: 0.12.0 in `composer.json` and `PHP_POSI_VERSION` (`php_posi.h`); `branch-alias` `dev-main` is `0.12.x-dev`. No API or behaviour change.
+* **32-bit PHP**: `posix_chown`, `posix_fchown` and `posi_set_baud_rate` refused every value on `armhf`, because their upper bound was `(zend_long) UINT32_MAX`, which is -1 where `zend_long` is 32 bits. The bound is `ZEND_LONG_MAX` there now ([module](/architecture/module.md)). Nothing else in the C changed.
+* **Tests**: Pest v5, since Pest v4 does not install on PHP 8.6. The suite passes on 32-bit ARM and on glibc 2.42 and later: an address or handle is asserted non-zero, not positive; `TIOCGPTN` is passed as an int on either width; the `PHP_INT_MAX` range checks assert the `ValueError` on 64-bit and the call's own answer on 32-bit; `B9600` is 9600 or 015, since glibc 2.42 names a speed by its rate.
+* **CI**: builds and tests PHP 8.6 beside 8.4 and 8.5; `.github/workflows/apt.yml` asks `php-io-extensions/apt` to build and publish a pushed `v*` tag.
+
 ## 2026-12-14
 
 * **MAP_ANON**: added for anonymous mappings through `mmap` ([constants](/api/constants.md)); POSIX since issue 8.

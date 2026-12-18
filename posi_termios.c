@@ -377,8 +377,15 @@ ZEND_FUNCTION(posi_set_baud_rate)
 	ZEND_PARSE_PARAMETERS_END();
 
 	POSI_ARG_INT(fd, fd_l, 1);
-	if (baud < 1 || baud > (zend_long) UINT32_MAX) {
-		zend_argument_value_error(2, "must be between 1 and %u", UINT32_MAX);
+	/* The rate is an unsigned int in termios2. A 32-bit zend_long tops out below UINT32_MAX. */
+#if SIZEOF_ZEND_LONG > 4
+	const zend_long max_baud = (zend_long) UINT32_MAX;
+#else
+	const zend_long max_baud = ZEND_LONG_MAX;
+#endif
+
+	if (baud < 1 || baud > max_baud) {
+		zend_argument_value_error(2, "must be between 1 and " ZEND_LONG_FMT, max_baud);
 		RETURN_THROWS();
 	}
 

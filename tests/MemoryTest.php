@@ -59,7 +59,7 @@ it('allocates memory at a page boundary that the posi_mem functions read, write 
     $page = sysconf(_SC_PAGESIZE);
 
     expect(posix_memalign($address, $page, $page * 2))->toBe(0)
-        ->and($address)->toBeGreaterThan(0)->and($address % $page)->toBe(0);
+        ->and($address)->not->toBe(0)->and($address % $page)->toBe(0);
 
     posi_mem_write($address, 'abcd', $page * 2 - 4);
 

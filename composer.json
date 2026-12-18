@@ -3,7 +3,7 @@
     "type": "php-ext",
     "description": "PHP bindings of POSIX descriptors, paths, processes and termios, with native buffers for ioctl() structs",
     "license": "MIT",
-    "version": "0.11.1",
+    "version": "0.12.0",
     "authors": [
         {
             "name": "Project Saturn Studios, LLC",
@@ -15,7 +15,7 @@
         "ext-posix": "*"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.0"
     },
     "config": {
         "allow-plugins": {
@@ -24,7 +24,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.11.x-dev"
+            "dev-main": "0.12.x-dev"
         }
     },
     "php-ext": {

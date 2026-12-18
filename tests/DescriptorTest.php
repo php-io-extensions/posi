@@ -33,8 +33,16 @@ it('refuses a negative read length', function () {
     expect(fn () => posix_read(0, -1))->toThrow(ValueError::class);
 });
 
-it('refuses an fd outside the int range instead of truncating it', function () {
-    expect(fn () => posix_close(PHP_INT_MAX))->toThrow(ValueError::class);
+it('checks an fd against the int range instead of truncating it', function () {
+    if (PHP_INT_SIZE > 4) {
+        expect(fn () => posix_close(PHP_INT_MAX))->toThrow(ValueError::class);
+
+        return;
+    }
+
+    // A 32-bit PHP int is a C int, so the largest one reaches the kernel as a descriptor nobody opened.
+    expect(posix_close(PHP_INT_MAX))->toBe(-1)
+        ->and(posi_errno())->toBe(EBADF);
 });
 
 it('creates files with the mode given, under the umask', function () {

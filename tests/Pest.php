@@ -74,6 +74,15 @@ function fioclex(): int
 }
 
 /**
+ * TIOCGPTN from <asm-generic/ioctls.h>, 0x80045430. A 32-bit PHP int keeps the top bit as its sign, so there
+ * the request is the same 32 bits written as a negative int, which ioctl() hands to the kernel unchanged.
+ */
+function tiocgptn(): int
+{
+    return PHP_INT_SIZE > 4 ? 0x80045430 : -0x7FFBABD0;
+}
+
+/**
  * A pty pair: [master fd, slave fd], unlocked the platform's way. macOS uses
  * TIOCPTYGRANT, TIOCPTYUNLK and TIOCPTYGNAME from <sys/ttycom.h>; Linux uses
  * TIOCSPTLCK and TIOCGPTN from <asm-generic/ioctls.h>.
@@ -89,7 +98,7 @@ function ptyPair(): array
         $path = rtrim($name, "\0");
     } else {
         ioctl($master, 0x40045431, ['value' => 0], $unused);
-        ioctl($master, 0x80045430, ['value' => 0], $number);
+        ioctl($master, tiocgptn(), ['value' => 0], $number);
         $path = "/dev/pts/{$number}";
     }
 

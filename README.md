@@ -172,11 +172,13 @@ $ php --ri posi
 posi
 
 posi support => enabled
-Version => 0.11.x
+Version => 0.12.x
 ```
 ## API
 
 Every function is a global, named as C names it. A failed call returns what C returns, `-1` or `false`, and keeps `errno` for `posi_errno()`. A bad PHP argument, an int wider than the C type or a length past the end of the data, throws `ValueError` or `TypeError` before the syscall; nothing is truncated. Constants (`O_*`, `F_*`, `POLL*`, `S_IF*`, `TCSA*`, `B*`, the termios flag bits, `W*`, `E*`) carry the platform's own values from its headers.
+
+On a 32-bit PHP, such as `armhf`, an int is 32 bits wide. An address, a `dlopen()` handle, an `ioctl()` request or a flag with its top bit set is then a negative int holding the same 32 bits, and goes back in as that int. A hex literal such as `0x80045430` is a float there, so write the request as the negative int or build it with shifts.
 
 ### Descriptors
 
@@ -856,7 +858,7 @@ Point your agent at the repo and it has the same context the maintainer has. Poi
 * [Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md): the spec the [`.okf/`](.okf/) bundle follows.
 ## Running the test suite
 
-The suite is Pest v4 and needs no hardware: pipes, FIFOs, scratch files, ptys and child processes stand in for devices. It runs on Linux and macOS. Build the module in the clone, then point `php` at it:
+The suite is Pest v5 and needs no hardware: pipes, FIFOs, scratch files, ptys and child processes stand in for devices. It runs on Linux and macOS. Build the module in the clone, then point `php` at it:
 
 ```bash
 git clone https://github.com/php-io-extensions/posi.git

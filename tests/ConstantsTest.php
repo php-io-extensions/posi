@@ -28,7 +28,8 @@ it('registers <poll.h>, <sys/stat.h> and <termios.h>', function () use ($darwin)
         ->and(S_IFMT)->toBe(0170000)
         ->and(S_IFCHR)->toBe(0020000)
         ->and(TCSANOW)->toBe(0)
-        ->and(B9600)->toBe($darwin ? 9600 : 0000015)
+        // glibc 2.42 and later name a speed by its rate, as macOS does; before that Linux's B9600 is 015.
+        ->and(B9600)->toBeIn($darwin ? [9600] : [9600, 0000015])
         ->and(VMIN)->toBe($darwin ? 16 : 6)
         ->and(NCCS)->toBe($darwin ? 20 : 32);
 });

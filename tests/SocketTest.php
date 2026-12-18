@@ -45,9 +45,19 @@ it('fails to duplicate a closed descriptor with EBADF', function () {
         ->and(posi_errno())->toBe(EBADF);
 });
 
-it('refuses a descriptor outside the int range instead of truncating it', function () {
-    expect(fn () => posix_dup(PHP_INT_MAX))->toThrow(ValueError::class)
-        ->and(fn () => posix_socket_fdopen(PHP_INT_MAX))->toThrow(ValueError::class);
+it('checks a descriptor against the int range instead of truncating it', function () {
+    if (PHP_INT_SIZE > 4) {
+        expect(fn () => posix_dup(PHP_INT_MAX))->toThrow(ValueError::class)
+            ->and(fn () => posix_socket_fdopen(PHP_INT_MAX))->toThrow(ValueError::class);
+
+        return;
+    }
+
+    // A 32-bit PHP int is a C int, so the largest one reaches the kernel as a descriptor nobody opened.
+    expect(posix_dup(PHP_INT_MAX))->toBe(-1)
+        ->and(posi_errno())->toBe(EBADF)
+        ->and(posix_socket_fdopen(PHP_INT_MAX))->toBeFalse()
+        ->and(posi_errno())->toBe(EBADF);
 });
 
 it('opens a listening socket descriptor as a stream that accepts and names itself', function () {
@@ -226,9 +236,19 @@ it('fails to listen on a closed descriptor with EBADF', function () {
         ->and(posi_errno())->toBe(EBADF);
 });
 
-it('refuses a listen descriptor or backlog outside the int range instead of truncating it', function () {
+it('checks a listen descriptor and backlog against the int range instead of truncating them', function () {
     [$server] = boundSocket('listen-range.sock');
 
-    expect(fn () => posix_listen(PHP_INT_MAX, SOMAXCONN))->toThrow(ValueError::class)
-        ->and(fn () => posix_listen(posix_fileno($server), PHP_INT_MAX))->toThrow(ValueError::class);
+    if (PHP_INT_SIZE > 4) {
+        expect(fn () => posix_listen(PHP_INT_MAX, SOMAXCONN))->toThrow(ValueError::class)
+            ->and(fn () => posix_listen(posix_fileno($server), PHP_INT_MAX))->toThrow(ValueError::class);
+
+        return;
+    }
+
+    // A 32-bit PHP int is a C int: the largest one is a descriptor nobody opened, and as a backlog the
+    // kernel lowers it to its own limit.
+    expect(posix_listen(PHP_INT_MAX, SOMAXCONN))->toBe(-1)
+        ->and(posi_errno())->toBe(EBADF)
+        ->and(posix_listen(posix_fileno($server), PHP_INT_MAX))->toBe(0);
 });

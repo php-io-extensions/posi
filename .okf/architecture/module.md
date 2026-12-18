@@ -5,7 +5,7 @@ description: Scope, file layout, module globals, load order, errno and argument 
 resource: posi.c
 tags: [posi, c, zend, zts]
 status: draft
-generated: { by: claude-sonnet/5.5, at: 2026-11-08T12:00:00Z }
+generated: { by: claude-fable/5.2, at: 2026-12-18T17:22:26Z }
 sources:
   - id: posi-c
     resource: posi.c
@@ -46,10 +46,11 @@ POSIX only. OS-specific event APIs stay out: epoll, eventfd, timerfd, signalfd (
 # Conventions
 
 - Failure = C's -1 or false. `POSI_RECORD_ERRNO()` saves `errno` into `last_errno` right after the failing call; `posi_errno()` returns it. Successful calls leave it alone.
-- `POSI_ARG_INT`: `zend_long` → `int` with `ZEND_LONG_EXCEEDS_INT` check; out of range → `ValueError` naming the argument. Same rule for modes (0–0o7777), uid/gid (-1–UINT32_MAX, -1 = unchanged), lengths (≥ 0, ≤ data), `ppoll` events (0–SHRT_MAX).
+- `POSI_ARG_INT`: `zend_long` → `int` with `ZEND_LONG_EXCEEDS_INT` check; out of range → `ValueError` naming the argument. Same rule for modes (0–0o7777), uid/gid (-1–UINT32_MAX, -1 = unchanged; -1–`ZEND_LONG_MAX` where `zend_long` is 32 bits), `posi_set_baud_rate` rates (1–UINT32_MAX, with the same 32-bit ceiling), lengths (≥ 0, ≤ data), `ppoll` events (0–SHRT_MAX).
 - By-ref outputs through `ZEND_TRY_ASSIGN_REF_*`, so typed references work.
 - Buffers read from C: `zend_string_alloc`, then `posi_string_finish()` truncates to bytes used.
 - NTS + ZTS both supported: state only in module globals.
+- 32-bit PHP (`armhf`): `zend_long` is a C `int`, so `POSI_ARG_INT` refuses nothing and the largest int reaches the call. An address, a handle, an `ioctl()` request or a termios flag with bit 31 set is the same 32 bits as a negative int, out and back in: the casts go through `uintptr_t`, `unsigned long` and `tcflag_t`, and the registries key on `zend_ulong`. A bound is never written as `(zend_long) UINT32_MAX`, which is -1 there; it is chosen with `SIZEOF_ZEND_LONG`.
 
 [^posi-c]: posi.c
 [^header]: php_posi.h

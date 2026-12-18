@@ -58,11 +58,18 @@ static bool posi_mode_ok(zend_long mode, uint32_t argnum)
 	return true;
 }
 
-/* uid_t/gid_t, with -1 meaning "leave unchanged" as chown(2) defines it. */
+/* uid_t/gid_t, with -1 meaning "leave unchanged" as chown(2) defines it. A 32-bit zend_long tops out below
+ * UINT32_MAX, so there every int from -1 up is an id. */
 static bool posi_id_ok(zend_long id, uint32_t argnum)
 {
-	if (id < -1 || id > (zend_long) UINT32_MAX) {
-		zend_argument_value_error(argnum, "must be between -1 and %u", UINT32_MAX);
+#if SIZEOF_ZEND_LONG > 4
+	const zend_long max = (zend_long) UINT32_MAX;
+#else
+	const zend_long max = ZEND_LONG_MAX;
+#endif
+
+	if (id < -1 || id > max) {
+		zend_argument_value_error(argnum, "must be between -1 and " ZEND_LONG_FMT, max);
 		return false;
 	}
 	return true;
