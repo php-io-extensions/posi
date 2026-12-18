@@ -43,21 +43,23 @@ it('shares pixels across two processes through shm_open and mmap', function () {
     expect($addr)->toBeInt()->and($addr)->not->toBe(0);
 
     try {
-        $child_code = sprintf(
-            '$fd = shm_open(%s, O_RDWR, 0); $a = mmap(0, %d, PROT_READ | PROT_WRITE, MAP_SHARED, $fd, 0); posi_mem_write($a, pack("V", 0x7F112233), 64); munmap($a, %d); posix_close($fd);',
-            var_export($name, true),
-            $size,
-            $size,
-        );
+        // A fork carries the posi this process loaded, wherever it was loaded from. The child opens the
+        // object by name and maps it itself, so the two processes share only the memory.
+        $child = pcntl_fork();
 
-        $proc = proc_open([PHP_BINARY, '-r', $child_code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $exit = proc_close($proc);
+        if ($child === 0) {
+            $theirs = shm_open($name, O_RDWR, 0);
+            $mapped = mmap(0, $size, PROT_READ | PROT_WRITE, MAP_SHARED, $theirs, 0);
+            posi_mem_write($mapped, pack('V', 0x7F112233), 64);
+            munmap($mapped, $size);
+            posix_close($theirs);
+            exit(0);
+        }
 
-        expect($exit)->toBe(0, $stderr);
-        expect(unpack('V', posi_mem_read($addr, 4, 64))[1])->toBe(0x7F112233);
+        pcntl_waitpid($child, $status);
+
+        expect(pcntl_wexitstatus($status))->toBe(0)
+            ->and(unpack('V', posi_mem_read($addr, 4, 64))[1])->toBe(0x7F112233);
     } finally {
         munmap($addr, $size);
         posix_close($fd);
