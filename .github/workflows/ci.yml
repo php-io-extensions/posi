@@ -1,48 +1,167 @@
 name: CI
 
+# Branch pushes only: a pushed tag publishes (brew.yml, apt.yml) and never starts the suite.
+# A commit that changes nothing the build or the suite reads starts no job.
 on:
   push:
+    branches: ['**']
+    paths-ignore:
+      - '**.md'
+      - '.okf/**'
+      - 'LICENSE'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - '.okf/**'
+      - 'LICENSE'
   workflow_dispatch:
 
+# A newer push to the same ref replaces the run still going for the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  EXTENSION: posi
+
 jobs:
-  build:
-    name: PHP ${{ matrix.php }} ${{ matrix.ts }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  # Decides whether the jobs run, and where the macOS ones do. A job is one system, never one
+  # PHP: every PHP of that system is built and tested inside it.
+  #
+  # Where a macOS job runs is a repository or organization variable holding a runner label:
+  #   RUNNER_MACOS_15, RUNNER_MACOS_26, RUNNER_MACOS_27
+  # for a self-hosted Mac (home-sequoia) or another vendor's runner (blacksmith-6vcpu-macos-26).
+  # Unset, Sequoia and Tahoe run on GitHub's own runners. GitHub has no macOS 27 runner, so that
+  # job runs only where RUNNER_MACOS_27 names one. Pull requests always stay on GitHub's runners.
+  # The Linux jobs run on GitHub's runners.
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.plan.outputs.run }}
+      macos: ${{ steps.plan.outputs.macos }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          DEVELOPMENT_BRANCH: ${{ github.event.repository.default_branch }}
+          SEQUOIA: ${{ github.event_name != 'pull_request' && vars.RUNNER_MACOS_15 || 'macos-15' }}
+          TAHOE: ${{ github.event_name != 'pull_request' && vars.RUNNER_MACOS_26 || 'macos-26' }}
+          GOLDEN_GATE: ${{ github.event_name != 'pull_request' && vars.RUNNER_MACOS_27 || '' }}
+        run: |
+          # main reuses the development branch's result for this exact commit, and nothing less:
+          # only the latest successful push run of this workflow at this SHA skips the jobs.
+          if [[ "$EVENT" == push && "$GITHUB_REF" == refs/heads/main && -n "$DEVELOPMENT_BRANCH" && "$DEVELOPMENT_BRANCH" != main ]]; then
+            if url=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f branch="$DEVELOPMENT_BRANCH" -f head_sha="$GITHUB_SHA" -f event=push -f per_page=1 \
+              --jq '.workflow_runs[0] | select(.status == "completed" and .conclusion == "success") | .html_url // empty'); then
+              if [[ -n "$url" ]]; then
+                echo "Reusing [successful tests]($url) for \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+                echo "run=false" >> "$GITHUB_OUTPUT"
+                echo "macos=[]" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "No successful development run for $GITHUB_SHA. Running the jobs."
+            else
+              echo "::warning::Could not verify the development run. Running the jobs."
+            fi
+          fi
+
+          # Sequoia builds and tests every PHP, which covers the six binaries. Tahoe and Golden
+          # Gate each run one, which covers how the extension builds and behaves on that macOS.
+          macos=$(jq -nc --arg sequoia "$SEQUOIA" --arg tahoe "$TAHOE" --arg golden_gate "$GOLDEN_GATE" '[
+            {macos: "Sequoia", runner: $sequoia, cells: "8.4:nts 8.4:zts 8.5:nts 8.5:zts 8.6:nts 8.6:zts"},
+            {macos: "Tahoe", runner: $tahoe, cells: "8.6:zts"},
+            {macos: "Golden Gate", runner: $golden_gate, cells: "8.4:nts"}
+          ] | map(select(.runner != ""))')
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+          if [[ -z "$GOLDEN_GATE" ]]; then
+            echo "No runner is named for macOS 27 (RUNNER_MACOS_27): Golden Gate is not tested in this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  macos:
+    name: ${{ matrix.job.macos }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ matrix.job.runner }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
-        php: ['8.4', '8.5', '8.6']
-        ts: [nts, zts]
-
+        job: ${{ fromJSON(needs.plan.outputs.macos) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      # The compiled modules of this macOS, kept while nothing they are built from changes: a
+      # commit that touches only tests compiles nothing.
+      - name: Restore the modules built from these sources
+        uses: actions/cache@v5
         with:
-          php-version: ${{ matrix.php }}
-          # SocketTest forks a TLS client (pcntl) and signs a throwaway cert (openssl).
-          extensions: openssl, pcntl
-          tools: composer
-        env:
-          phpts: ${{ matrix.ts == 'zts' && 'ts' || 'nts' }}
+          path: ${{ runner.temp }}/cells/modules
+          key: modules-${{ matrix.job.macos }}-${{ hashFiles('config.m4', '*.c', '*.h', 'posi.stub.php', '.github/scripts/cells.sh', '.github/workflows/ci.yml') }}
 
-      - name: Build
-        run: |
-          phpize
-          ./configure --enable-posi
-          make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
+      - name: Build, load and test each PHP
+        run: bash .github/scripts/cells.sh "${{ matrix.job.cells }}"
 
-      - name: Load
-        # posi requires ext-posix; -n drops the ini that enables it where PHP ships it as a shared extension.
-        run: |
-          POSIX=""; php -n -m | grep -qx posix || POSIX="-d extension=posix"
-          php -n $POSIX -d extension="$PWD/modules/posi.so" -r 'exit(extension_loaded("posi") ? 0 : 1);'
-          php -n $POSIX -d extension="$PWD/modules/posi.so" --ri posi
+  # The nine systems the apt repository publishes for: each release on each CPU, in the release's
+  # own container (the same images as php-io-extensions/apt's releases file). 32 is 32-bit ARMv7,
+  # which runs on the arm64 runner.
+  linux:
+    name: ${{ matrix.release.name }} ${{ matrix.cpu.name }}
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ${{ matrix.cpu.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        release:
+          - { name: Trixie, image: 'debian:trixie' }
+          - { name: Noble, image: 'ubuntu:noble' }
+          - { name: Resolute, image: 'ubuntu:resolute' }
+        cpu:
+          - { name: x86, platform: linux/amd64, runner: ubuntu-24.04 }
+          - { name: Arm64, platform: linux/arm64, runner: ubuntu-24.04-arm }
+          - { name: '32', platform: linux/arm/v7, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v5
 
-      - name: Test
+      # The compiled modules of this system, kept while nothing they are built from changes.
+      - name: Restore the modules built from these sources
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/cells/modules
+          key: modules-${{ matrix.release.name }}-${{ matrix.cpu.name }}-${{ hashFiles('config.m4', '*.c', '*.h', 'posi.stub.php', '.github/scripts/linux-cells.sh', '.github/workflows/ci.yml') }}
+
+      # An arm64 CPU that also runs 32-bit ARM code needs nothing; one that does not gets an emulator.
+      - name: Make 32-bit ARM containers runnable
+        if: matrix.cpu.platform == 'linux/arm/v7'
         run: |
-          composer install --no-interaction --no-progress
-          php -d extension="$PWD/modules/posi.so" -d memory_limit=128M vendor/bin/pest --ci
+          if ! docker run --rm --platform linux/arm/v7 debian:trixie true; then
+            docker run --rm --privileged tonistiigi/binfmt --install arm
+            docker run --rm --platform linux/arm/v7 debian:trixie true
+          fi
+
+      - name: Build, load and test each PHP
+        run: |
+          mkdir -p "$RUNNER_TEMP/cells/modules"
+          docker run --rm --platform "${{ matrix.cpu.platform }}" -e EXTENSION \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/cells:/cells" \
+            "${{ matrix.release.image }}" bash /src/.github/scripts/linux-cells.sh "8.4 8.5 8.6"
+
+      - name: Report each PHP
+        if: ${{ !cancelled() }}
+        run: |
+          if [[ -f "$RUNNER_TEMP/cells/summary.md" ]]; then
+            cat "$RUNNER_TEMP/cells/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          # The container wrote the modules as root; the cache step saves them as the runner's user.
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/cells"

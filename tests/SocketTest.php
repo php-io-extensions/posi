@@ -139,47 +139,24 @@ it('completes a TLS handshake on a connection accepted through the opened stream
         ->and(pcntl_wexitstatus($status))->toBe(0);
 });
 
-it('shares one listener across parallel threads, each accepting on its own copy', function () {
+it('shares one listener with a second process, which accepts on its own copy', function () {
     [$server, $port] = listener();
     $fd = posix_fileno($server);
-    $futures = [];
 
-    for ($i = 0; $i < 4; $i++) {
-        $futures[] = (new parallel\Runtime())->run(static function (int $fd): int {
-            $listener = posix_socket_fdopen(posix_dup($fd));
-            stream_set_blocking($listener, false);
-            $accepted = 0;
-            $deadline = microtime(true) + 3;
+    $child = pcntl_fork();
 
-            while (microtime(true) < $deadline) {
-                $read = [$listener];
-                $write = $except = null;
-
-                if (@stream_select($read, $write, $except, 0, 50_000)) {
-                    while ($connection = @stream_socket_accept($listener, 0)) {
-                        $accepted++;
-                        fclose($connection);
-                    }
-                }
-            }
-
-            return $accepted;
-        }, [$fd]);
+    if ($child === 0) {
+        $listener = posix_socket_fdopen(posix_dup($fd));
+        $accepted = stream_socket_accept($listener, 5);
+        exit($accepted !== false && fread($accepted, 4) === 'ping' ? 0 : 1);
     }
 
-    usleep(300_000);
+    $client = stream_socket_client("tcp://127.0.0.1:{$port}");
+    fwrite($client, 'ping');
+    pcntl_waitpid($child, $status);
 
-    for ($i = 0; $i < 400; $i++) {
-        $client = stream_socket_client("tcp://127.0.0.1:{$port}");
-        fclose($client);
-        usleep(1_000);
-    }
-
-    $counts = array_map(fn (parallel\Future $future): int => $future->value(), $futures);
-
-    expect(array_sum($counts))->toBe(400)
-        ->and(min($counts))->toBeGreaterThan(0);
-})->skip(! extension_loaded('parallel'), 'needs a ZTS PHP with ext-parallel');
+    expect(pcntl_wexitstatus($status))->toBe(0);
+});
 
 /** @return array{0: resource, 1: string} a Unix stream socket bound to a scratch path but not listening, and its address */
 function boundSocket(string $name): array

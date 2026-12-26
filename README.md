@@ -869,11 +869,9 @@ php -n -d extension="$PWD/modules/posi.so" vendor/bin/pest
 ```
 
 ```console
-Tests:    1 skipped, 66 passed (202 assertions)
-Duration: 0.34s
+Tests:    100 passed (332 assertions)
+Duration: 0.25s
 ```
-
-The skipped test shares one listener across ext-parallel threads. On a ZTS PHP, load parallel too (`-d extension=parallel`) and all 67 run.
 
 `-n` skips your `php.ini`, so the suite tests the clone and not an installed `posi.so`; without it, a PHP that already loads posi warns `Module "posi" is already loaded` and keeps the installed one. Where ext/posix is a shared extension rather than built in, as on Debian packaging, add `-d extension=posix` before the posi one, since `-n` dropped the ini that loads it. A module only loads in the PHP whose `phpize` built it: for Homebrew's ZTS build, run `phpize` and pass `--with-php-config` from `/opt/homebrew/opt/php@8.4-zts/bin`.
 ## Contributing

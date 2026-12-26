@@ -1,5 +1,11 @@
 # Log
 
+## 2026-12-26
+
+* **Version**: 0.12.1 in `composer.json` and `PHP_POSI_VERSION` (`php_posi.h`). No API or behaviour change.
+* **Tests**: the suite needs posi and PHP's own extensions only, and skips nothing. The test that shared a listener across ext-parallel threads is one that shares it with a forked process, which accepts on its own `posix_dup` copy; no test runs `posix_socket_fdopen` on a second thread now. 100 passed on Homebrew PHP 8.4, 8.5 and 8.6, NTS and ZTS.
+* **CI**: one job per system, each building and testing every PHP of that system: Sequoia, Tahoe and Golden Gate on the runner its `RUNNER_MACOS_*` variable names (`.github/scripts/cells.sh`), and Trixie, Noble and Resolute on x86, Arm64 and 32-bit ARM in the release's own container with the PHPs its users install (`.github/scripts/linux-cells.sh`). Modules are cached by their sources, the suite has a five-minute limit, and a pushed tag starts no suite.
+
 ## 2026-12-18
 
 * **Version**: 0.12.0 in `composer.json` and `PHP_POSI_VERSION` (`php_posi.h`); `branch-alias` `dev-main` is `0.12.x-dev`. No API or behaviour change.
